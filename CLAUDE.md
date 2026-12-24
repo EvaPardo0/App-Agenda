@@ -1,41 +1,25 @@
-# Orden — app personal de tareas, hábitos y metas
+# Agenda — app personal del día a día de Eva
 
-Proyecto de Eva. App móvil propia y gratuita, inspirada en las funciones de Flynow (tareas, hábitos, metas, estadísticas, gamificación). Diseño y código propios: no copiar marca, iconos ni textos de Flynow.
+PWA propia y gratuita. Rehecha en diciembre de 2026 (la anterior, «Orden», sigue en `antigua/` y se puede abrir en `/antigua/`).
 
 ## Principios
-- UI en español. Móvil primero (Pixel, Android). Tema oscuro con acento morado por defecto.
-- Local-first: sin cuentas ni servidores salvo que se pida en la etapa 3.
-- Todo el código está ahora en un único `index.html` (JS y CSS inline, sin dependencias). Mantenerlo así hasta que sea incómodo; si se divide, hacerlo en módulos ES sin framework.
-- Respuestas y commits en español.
+- UI, respuestas y commits en español. Móvil primero (Pixel, Android).
+- Local-first: sin cuentas ni servidores. Los datos viven en `localStorage`, clave `orden-v3`. **El repo es público: nunca subir horarios, rutinas ni datos personales**; su plan va en un archivo aparte que ella carga desde la app.
+- Módulos ES sin framework ni compilación.
+- Estética: clara, entre App-Planner y la app `reset` (Abril Fatface + Inter, satén, tinta #1C1411). Cada día se ve solo lo del momento.
 
-## Estado actual (etapa 0, hecho)
-- `index.html`: tareas (tríada del tiempo, rueda de la vida, repetición, checklist, 8 vistas), hábitos (señal/rutina/recompensa, rachas, historial), metas SMART, estadísticas, puntos/niveles/logros, cronómetro, importación .ics, copia de seguridad en JSON.
-- Datos en `localStorage`, clave `orden-v2`. Estructura: `{tasks,habits,goals,lists,inst,prefs,theme,tm,fired}`. `inst` guarda el estado por día con claves `t:<id>|<fecha>`, `h:<id>|<fecha>`, `g:<id>|<fecha>`.
-- Avisos: hoy solo suenan con la app abierta (intervalo de 30 s en el JS).
-- Ya incluidos: `manifest.webmanifest`, `sw.js` (caché offline) e iconos.
+## Archivos
+- `js/core.js`: lógica pura (días, plantillas, recolocar, texto → tarea, estadísticas, migración). Pruebas: `node pruebas/core.test.mjs`.
+- `js/app.js`: pantallas (Hoy, Horario, Cajón, Perfil), hojas, arrastre. `css/style.css`.
+- `sw.js`: red primero, copia sin conexión. Al añadir archivos, meterlos en ARCHIVOS y subir VERSION.
 
-## Hoja de ruta
-### Etapa 1 — PWA instalable
-1. Crear repositorio en GitHub y subir esta carpeta.
-2. Activar GitHub Pages (rama main, raíz). Queda en `https://<usuario>.github.io/<repo>/`.
-3. En el Pixel, abrir esa URL en Chrome y elegir "Instalar app".
-4. Migrar los datos del prototipo: Ajustes > Copiar mis datos, y en la PWA instalada Ajustes > Restaurar. (El origen cambia, así que no se comparten.)
-5. Comprobar: funciona sin conexión, abre a pantalla completa, el icono se ve bien.
+## Modelo
+- `tpl`: tipos de día con sus rutinas (`end` = hora de dormir). `week`: qué tipo toca de lunes a domingo. `wd` en una rutina = cambio solo para un día de la semana.
+- `days[fecha]`: `tpl` (tipo distinto ese día), `empty`, `ov` (cambios de rutinas solo ese día), `extra` (tareas y citas), `frozen` (día pasado cerrado). Un cambio de un día **nunca** toca la plantilla salvo que ella elija «Los jueves» o «Siempre».
+- Minutos desde medianoche; el día cambia a las 4:00. `fixed` no se mueve al ir tarde; `opt` es lo primero que cae.
+- Al cambiar de día, las tareas sin hacer pasan a hoy; rutinas y citas no se acumulan.
+- Áreas: 8 que nutren (`w:1`, suman en la rueda por tiempo) y 3 que no (casa y recados, básicos, trabajo).
 
-### Etapa 2 — App Android con Capacitor
-1. `npm init`, instalar `@capacitor/core @capacitor/cli @capacitor/android`, mover los archivos web a `www/`.
-2. `npx cap add android`. Compilar el APK de depuración con Android Studio, o con GitHub Actions para no instalar nada.
-3. Avisos fiables con `@capacitor/local-notifications`: programar los avisos de tareas y hábitos al guardar, y reprogramarlos al abrir la app. Retirar el intervalo de 30 s.
-4. Permisos Android 13+: notificaciones y alarmas exactas.
-5. Instalar el APK en el Pixel (instalación manual de apps desconocidas).
-
-### Etapa 3 — Extras
-- Widget de pantalla de inicio (Kotlin, AppWidget) que muestre las tareas y hábitos de hoy y permita marcarlos. Necesita un puente entre la web y el almacenamiento nativo.
-- App de reloj (Wear OS), solo si se usa un reloj.
-- Sincronización opcional entre dispositivos (Supabase o Firebase), manteniendo el modo local como predeterminado.
-- Copia de seguridad automática y exportación a archivo.
-
-## Pendiente de decidir con Eva
-- Nombre definitivo, paleta y icono propio.
-- Si quiere ampliar o renombrar las 8 áreas de la Rueda de la vida.
-- Campos exactos de los formularios de tarea y hábito (comparar con capturas que ella mande).
+## Siguiente
+- Fase 2: vista de mes, lo que vence, suscripciones, gráficas del año.
+- Fase 3: dinero, Google Calendar, avisos con la app cerrada (Capacitor).
