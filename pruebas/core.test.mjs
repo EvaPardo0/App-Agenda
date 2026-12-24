@@ -51,4 +51,6 @@ assert.deepEqual(C.minutos(I('x', 0, 20, { steps: [{ id: 1, t: 'a', d: 5, area: 
 assert.equal(C.ahora(new Date(2026, 11, 25, 1, 30)).ds, hoy);
 S = C.semilla(); C.migra(S, { tasks: [{ id: 'q', title: 'Cosa', date: '', wheel: 'pro' }, { id: 'z', title: 'Hecha', date: '' }], habits: [{ name: 'Skincare', target: 1 }], inst: { 't:z|nodate': { done: true } } }, hoy);
 assert.deepEqual([S.box.length, S.old.length], [1, 1]);
+const K = C.CARPETAS;
+assert.deepEqual(['ir a la exposición del Prado', 'botón para la app de idiomas', 'lámpara para el salón', 'algo raro'].map((x) => C.carpetaDe(x, K)), ['Planes', 'Apps', 'Casa', 'Otras']);
 console.log('OK');

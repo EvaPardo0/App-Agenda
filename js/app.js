@@ -1,12 +1,13 @@
 import * as C from './core.js';
 const { AREAS, RUEDA, hm, hm2, aMin, durTxt, fin, uid } = C;
-const KEY = 'orden-v3', VIEJA = 'orden-v2', PX = 1.6, MINV = 10;
+const FOTO = 'agenda-foto', KEY = 'orden-v3', VIEJA = 'orden-v2', PX = 1.6, MINV = 10;
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const col = (a) => (AREAS[a] || AREAS.casa).c;
 const OKI = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 
-let S, now = C.ahora(), U = { v: 'hoy', ds: now.ds, parte: null, filtro: 0, mes: now.ds.slice(0, 7), modo: 'min', tpl: null };
+let S, now = C.ahora(), U = { v: 'hoy', ds: now.ds, parte: null, filtro: 0, mes: now.ds.slice(0, 7), modo: 'min', tpl: null, caja: 'tareas', carp: '', borr: '' };
+let foto = ''; try { foto = localStorage.getItem(FOTO) || ''; } catch (e) { /* sin foto */ }
 let deshacer = null, F = null;
 
 // ---------- Datos ----------
@@ -60,7 +61,7 @@ function vHoy() {
   const tarde = T.filter((i) => fin(i) <= m && !i.done && !i.fixed && i.area !== 'trabajo');
   const viv = C.vivos(L).filter((i) => i.area !== 'trabajo'), he = viv.filter((i) => i.done).length;
   const libre = C.huecos(L, Math.max(m, T.length ? T[0].start : m), finDia(ds)).reduce((a, [x, y]) => a + y - x, 0);
-  let h = '<div class="top"><div><h1>' + C.cap(C.DIAS[C.dow(ds)]) + ' ' + C.fecha(ds).getDate() + '</h1><p class="m" style="margin-top:4px">' + he + ' de ' + viv.length + ' hechas · ' + (libre ? durTxt(libre) + ' libres' : 'sin huecos') + '</p></div>'
+  let h = '<div class="top' + (foto ? ' foto" style="background-image:linear-gradient(rgba(28,20,17,.12),rgba(28,20,17,.78)),url(' + foto + ')' : '') + '"><div><h1>' + C.cap(C.DIAS[C.dow(ds)]) + ' ' + C.fecha(ds).getDate() + '</h1><p class="m" style="margin-top:4px">' + he + ' de ' + viv.length + ' hechas · ' + (libre ? durTxt(libre) + ' libres' : 'sin huecos') + '</p></div>'
     + '<button class="pill" data-a="tipo" data-ds="' + ds + '">' + esc(D.empty ? 'Día en blanco' : C.plantilla(S, ds).name) + ' ▾</button></div>';
   const a0 = Math.min(T.length ? T[0].start : 420, m), a1 = Math.max(finDia(ds), T.length ? Math.max(...T.map(fin)) : 0, m + 1), W = a1 - a0;
   h += '<div class="bar" aria-hidden="true">' + T.map((i) => '<i style="left:' + (i.start - a0) / W * 100 + '%;width:calc(' + i.dur / W * 100 + '% - 1px);background:' + col(i.area) + ';opacity:' + (i.done || fin(i) <= m ? 0.35 : 1) + '"></i>').join('') + '<b style="left:' + (m - a0) / W * 100 + '%"></b></div>';
@@ -69,6 +70,7 @@ function vHoy() {
   if (tarde.length) h += '<div class="aviso"><div><b>Sin marcar:</b> ' + esc(tarde.slice(0, 3).map((i) => i.title).join(', ')) + (tarde.length > 3 ? ' y ' + (tarde.length - 3) + ' más' : '') + '</div><button class="pill" data-a="pasadas">Resolver</button></div>';
   h += act ? tarjeta(act, ds, m) : tHueco(sig, m, L, ds);
   if (sig) h += '<div class="next"><button data-a="abre" ' + dd(sig, ds) + '><span class="m">Siguiente, ' + (sig.start - m < 60 ? 'en ' + (sig.start - m) + ' min' : 'a las ' + hm(sig.start)) + '</span><br><b style="font-weight:600">' + esc(sig.title) + '</b></button>' + (sig.fixed ? '' : '<button class="pill" data-a="empieza" ' + dd(sig, ds) + '>Empiezo ya</button>') + '</div>';
+  h += '<form class="idea" data-f="idea"><input type="text" id="idea" autocomplete="off" enterkeyhint="done" placeholder="Suelta aquí una idea" aria-label="Suelta aquí una idea" value="' + esc(U.borr) + '"><button class="btn" type="submit">Guardar</button></form>';
   const sh = C.sinHora(L);
   if (sh.length) h += '<div class="sec"><h3>Hoy, sin hora</h3>' + (sh.some((i) => !i.done && !i.meta) ? '<button class="pill" data-a="encaja">Buscarles hueco</button>' : '') + '</div>' + lista(sh.sort((a, b) => !!a.done - !!b.done), ds, '');
   const p = U.parte || parteDe(m);
@@ -80,6 +82,7 @@ function prepTxt() { const r = C.items(S, now.ds).filter((i) => i.roll && !i.don
 function tarjeta(i, ds, m) {
   const sd = i.sd || {}; let h = '<section class="now ' + (m >= 1200 ? 'n' : '') + '"><span class="eti">Ahora</span><h2>' + esc(i.pick || i.title) + '</h2><p class="m">' + (i.pick ? esc(i.title) + ', ' : '') + franja(i) + ' · quedan ' + durTxt(fin(i) - m) + '</p>';
   if (i.opts && i.opts.length && !i.pick) h += '<div class="fila">' + i.opts.map((o) => '<button class="pill" style="color:#1C1411" data-a="elige" data-o="' + esc(o) + '" ' + dd(i, ds) + '>' + esc(o) + '</button>').join('') + '</div>';
+  if (C.cabePlan(i) && !i.pick && planes().length) h += '<div class="fila"><button class="pill" style="color:#1C1411" data-a="verplanes" ' + dd(i, ds) + '>Elegir de mis planes</button></div>';
   if (i.steps && i.steps.length) h += '<div class="steps">' + pasosH(i, ds) + '</div>';
   if (i.meta) h += '<div class="fila" style="color:#1C1411">' + cont(i, ds) + '</div>';
   return h + '<div class="fila"><button class="btn" data-a="hecho" ' + dd(i, ds) + '>Hecho</button><button class="btn s" data-a="tarde">Voy tarde</button><button class="btn s" data-a="abre" ' + dd(i, ds) + '>Editar</button></div></section>';
@@ -126,9 +129,39 @@ function vPlantilla() {
 }
 
 // ---------- Cajón ----------
+const planes = () => S.ideas.filter((x) => x.f === 'Planes' && !x.done);
+const segCaja = () => '<div class="seg"><button data-a="caj" data-k="tareas" aria-pressed="' + (U.caja === 'tareas') + '">Tareas</button><button data-a="caj" data-k="ideas" aria-pressed="' + (U.caja === 'ideas') + '">Ideas</button></div>';
+function vIdeas() {
+  if (U.carp && !S.carp.includes(U.carp)) U.carp = '';
+  const viv = S.ideas.filter((x) => !x.done), l = viv.filter((x) => !U.carp || x.f === U.carp).reverse(), he = S.ideas.filter((x) => x.done && (!U.carp || x.f === U.carp)).reverse();
+  return '<div class="top"><div><h1>Ideas</h1><p class="m" style="margin-top:4px">No son tareas. Están aquí para cuando quieras.</p></div></div>' + segCaja()
+    + '<form class="idea" data-f="idea"><input type="text" id="idea" autocomplete="off" enterkeyhint="done" placeholder="Suelta aquí una idea" aria-label="Suelta aquí una idea" value="' + esc(U.borr) + '"><button class="btn" type="submit">Guardar</button></form>'
+    + '<div class="scx" style="margin-bottom:14px"><button class="pill ' + (U.carp ? '' : 'on') + '" data-a="carp" data-k="">Todas</button>' + S.carp.map((c) => { const n = viv.filter((x) => x.f === c).length; return '<button class="pill ' + (U.carp === c ? 'on' : '') + '" data-a="carp" data-k="' + esc(c) + '">' + esc(c) + (n ? ' ' + n : '') + '</button>'; }).join('') + '<button class="pill" data-a="carpnueva">Nueva carpeta</button></div>'
+    + '<div class="list">' + (l.length ? l.map((x) => '<button class="ar" data-a="idea" data-id="' + x.id + '"><span class="g">' + esc(x.t) + '</span>' + (x.dia && x.dia >= now.ds ? '<span class="m">' + C.relTxt(x.dia, now.ds) + '</span>' : U.carp ? '' : '<span class="m">' + esc(x.f) + '</span>') + '</button>').join('') : '<p class="vac">' + (U.carp === 'Planes' ? 'Apunta sitios y cosas que quieras hacer. Luego los pones en tu viernes con un toque.' : 'Todavía no hay ideas aquí.') + '</p>') + '</div>'
+    + (he.length ? '<div class="sec"><h3>Hechas</h3></div><div class="list">' + he.slice(0, 20).map((x) => '<button class="ar" data-a="idea" data-id="' + x.id + '"><span class="g" style="color:var(--mut)">' + esc(x.t) + '</span><span class="m">' + C.relTxt(x.done, now.ds) + '</span></button>').join('') + '</div>' : '')
+    + (U.carp && U.carp !== 'Otras' ? '<button class="btn g w" data-a="carpx">Borrar la carpeta ' + esc(U.carp) + '</button>' : '');
+}
+function hIdea(id) {
+  const x = S.ideas.find((y) => y.id === id); if (!x) return;
+  const pl = x.f === 'Planes' && !x.done, dias = [4, 5, 6].map((w) => C.mas(now.ds, (w - C.dow(now.ds) + 7) % 7)).sort();
+  hoja('<h2>' + esc(x.t) + '</h2>'
+    + (pl ? '<span class="l">¿Cuándo lo haces?</span><div class="fila">' + dias.map((d) => '<button class="pill ' + (x.dia === d ? 'on' : '') + '" data-a="plandia" data-ds="' + d + '" data-id="' + id + '">' + (d === now.ds ? 'Hoy' : C.cap(C.DIAS[C.dow(d)]) + ' ' + C.fecha(d).getDate()) + '</button>').join('') + '</div><label class="l" for="pd">Otro día</label><input type="date" id="pd" min="' + now.ds + '" data-id="' + id + '">' : '')
+    + '<div class="fila" style="margin-top:16px"><button class="btn' + (pl ? ' g' : '') + '" data-a="ideatarea" data-id="' + id + '">Convertir en tarea</button><button class="btn g" data-a="ideahecha" data-id="' + id + '">' + (x.done ? 'Aún no está hecha' : 'Ya está hecha') + '</button></div>'
+    + '<label class="l" for="it">Idea</label><textarea id="it" rows="3">' + esc(x.t) + '</textarea><span class="l">Carpeta</span><div class="fila">' + S.carp.map((c) => '<button class="pill ' + (c === x.f ? 'on' : '') + '" data-a="ideacarp" data-k="' + esc(c) + '">' + esc(c) + '</button>').join('') + '</div>'
+    + '<button class="btn w" style="margin-top:16px" data-a="ideaok">Guardar</button><button class="btn r w" style="margin-top:8px" data-a="ideax">Borrar</button>', { t: 'idea', id, f: x.f });
+}
+// Un plan entra en el bloque de ocio de ese día («Mi noche»); si no hay, queda como tarea sin hora
+function ponPlan(id, ds, bloque) {
+  const x = S.ideas.find((y) => y.id === id), i = bloque ? busca(ds, bloque) : C.conHora(C.items(S, ds)).filter((y) => C.cabePlan(y) && !y.plan && !(ds === now.ds && fin(y) <= now.m)).pop();
+  cierra(); cambia(() => {
+    if (x.dia) C.items(S, x.dia).filter((y) => y.plan === id && !y.done).forEach((y) => { if (y.rut) C.parchea(S, x.dia, y.id, { pick: null, plan: null }); else C.quita(S, x.dia, y.id); });
+    x.dia = ds; if (i) C.parchea(S, ds, i.id, { pick: x.t, plan: id }); else C.anade(S, ds, { title: x.t, area: 'disfrutar', dur: 120, plan: id });
+  }, i ? C.relTxt(ds, now.ds) + ', en «' + i.title + '»' : C.relTxt(ds, now.ds) + ', sin hora');
+}
 function vCajon() {
+  if (U.caja === 'ideas') return vIdeas();
   const p = S.box.filter((b) => !b.done && (!U.filtro || b.dur <= U.filtro)).sort((a, b) => (a.due || '9') < (b.due || '9') ? -1 : 1), h30 = S.box.filter((b) => b.done && b.doneOn >= C.mas(now.ds, -7));
-  return '<div class="top"><div><h1>Cajón</h1><p class="m" style="margin-top:4px">Cosas para cuando puedas. No salen en tu día hasta que las metes tú.</p></div></div>'
+  return '<div class="top"><div><h1>Cajón</h1><p class="m" style="margin-top:4px">Cosas para cuando puedas. No salen en tu día hasta que las metes tú.</p></div></div>' + segCaja()
     + '<div class="scx" style="margin-bottom:14px">' + [[0, 'Todo'], [15, 'Tengo 15 min'], [30, 'Tengo 30 min'], [60, 'Tengo 1 h']].map(([m, t]) => '<button class="pill ' + (U.filtro === m ? 'on' : '') + '" data-a="filtro" data-m="' + m + '">' + t + '</button>').join('') + '</div>'
     + '<div class="list">' + (p.length ? p.map((b) => '<div class="row" style="--c:' + col(b.area) + '">' + ck(false, 'cajahecho', 'data-id="' + b.id + '"') + '<button class="bd" data-a="caja" data-id="' + b.id + '"><span class="t">' + esc(b.title) + '</span><span class="m">' + durTxt(b.dur) + (b.due ? ' · <span style="color:' + (C.dif(now.ds, b.due) <= 7 ? 'var(--rojo)' : 'inherit') + '">vence ' + (b.due < now.ds ? 'pasado, ' : '') + C.relTxt(b.due, now.ds).toLowerCase() + '</span>' : '') + '</span></button><button class="pill" data-a="cajahoy" data-id="' + b.id + '">A hoy</button></div>').join('') : '<p class="vac">' + (U.filtro ? 'Nada que quepa en ese rato.' : 'Vacío. Toca + y escribe lo que tengas en la cabeza: sin fecha, viene aquí.') + '</p>') + '</div>'
     + (h30.length ? '<div class="sec"><h3>Hecho esta semana</h3></div><div class="list">' + h30.map((b) => '<div class="row ok" style="--c:' + col(b.area) + '">' + ck(true, 'cajahecho', 'data-id="' + b.id + '"') + '<span class="bd"><span class="t">' + esc(b.title) + '</span></span></div>').join('') + '</div>' : '');
@@ -154,6 +187,7 @@ function vPerfil() {
   h += '<div class="sec"><h3>Lo que sostiene el resto</h3></div><section class="card"><p>Rutinas: <b>' + (r.rutT ? Math.round(r.rutH / r.rutT * 100) + ' %' : 'desde mañana') + '</b></p><p style="margin-top:6px">Tareas hechas: <b>' + r.tareas + '</b></p><p style="margin-top:6px">Casa y recados: <b>' + horas(r.min.casa) + '</b></p><p class="m" style="margin-top:8px">Lo hecho a medias cuenta a medias: 4 vasos de 6 son 4, no cero.</p></section>';
   h += '<div class="sec"><h3>Tus tipos de día</h3><button class="pill" data-a="tplnuevo">Nuevo</button></div><div class="list">' + S.tpl.map((t) => { const w = S.week.map((x, i) => (x === t.id ? 'LMXJVSD'[i] : '')).filter(Boolean).join(' '); return '<button class="ar" data-a="tpl" data-id="' + t.id + '"><span class="g"><b style="font-weight:600">' + esc(t.name) + '</b><br><span class="m">' + (w || 'Lo eliges tú el día que toque') + '</span></span><span class="m">Editar</span></button>'; }).join('') + '</div><button class="btn g w" data-a="semana" style="margin-bottom:18px">Qué tipo toca cada día</button>';
   if (S.old.length) h += '<div class="sec"><h3>De tu agenda antigua</h3><button class="pill" data-a="oldx">Quitar lista</button></div><div class="list">' + S.old.map((o, i) => '<div class="row"><span class="bd" style="padding-left:12px"><span class="t">' + esc(o.title) + '</span></span><button class="pill" data-a="oldmas" data-i="' + i + '">Añadir a mi rutina</button></div>').join('') + '</div>';
+  h += '<div class="sec"><h3>Foto de Hoy</h3></div><section class="card">' + (foto ? '<img src="' + foto + '" alt="Tu foto de cabecera" style="width:100%;border-radius:14px;display:block;margin-bottom:12px">' : '<p class="m" style="margin-bottom:12px">Pon una imagen que te apetezca ver cada mañana. Se queda en este móvil y no entra en las copias.</p>') + '<div class="fila"><label class="btn g" style="cursor:pointer">' + (foto ? 'Cambiar' : 'Elegir foto') + '<input type="file" id="ff" accept="image/*" style="display:none"></label>' + (foto ? '<button class="btn g" data-a="fotox">Quitar</button>' : '') + '</div></section>';
   return h + '<div class="sec"><h3>Datos</h3></div><section class="card"><p class="m">Todo se guarda solo en este móvil. Haz una copia de vez en cuando.</p><div class="fila" style="margin-top:12px"><button class="btn g" data-a="copia">Guardar copia</button><button class="btn g" data-a="cargar">Cargar plan o copia</button></div></section>';
 }
 
@@ -174,7 +208,7 @@ const areasH = (s) => '<div class="areas">' + Object.keys(AREAS).map((k) => '<bu
 const ayA = (k) => esc(AREAS[k].q) + (AREAS[k].w ? '. Suma en tu rueda.' : '. No suma en la rueda.');
 
 function hNuevo(pre = {}) {
-  hoja('<h2>Apuntar</h2><textarea id="nt" rows="2" placeholder="dentista mañana 17 a 18" aria-label="Qué quieres apuntar">' + esc(pre.txt || '') + '</textarea><p class="m" style="margin-top:6px">Escribe o dicta como en WhatsApp. Una cosa por línea.</p><div id="np"></div>', { t: 'nuevo', pre, ov: {} });
+  hoja('<h2>Apuntar</h2><textarea id="nt" rows="2" placeholder="dentista mañana 17 a 18" aria-label="Qué quieres apuntar">' + esc(pre.txt || '') + '</textarea><p class="m" style="margin-top:6px">Escribe o dicta como en WhatsApp. Una cosa por línea.</p><div id="np"></div>', { t: 'nuevo', pre, ov: {}, idea: pre.idea });
   $('#nt').focus(); prevNuevo();
 }
 function leidas() {
@@ -196,6 +230,7 @@ function hItem(ds, id) {
     + (acc ? '<div class="fila"><button class="btn" data-a="hecho" ' + dd(i, ds) + '>' + (i.done ? 'Desmarcar' : 'Hecho') + '</button>' + (ds === now.ds && !i.fixed && !i.done ? '<button class="btn g" data-a="empieza" ' + dd(i, ds) + '>Empiezo ya</button>' : '') + (i.rut ? '<button class="btn g" data-a="salta" ' + dd(i, ds) + '>Saltar este día</button>' : '<button class="btn g" data-a="aman" ' + dd(i, ds) + '>A mañana</button><button class="btn g" data-a="acajon" ' + dd(i, ds) + '>Al cajón</button>') + '</div>' : '')
     + (acc && i.start != null && !i.fixed && !i.done ? '<span class="l">Empujar esto y lo que sigue</span><div class="fila">' + [15, 30, 60].map((k) => '<button class="pill" data-a="empuja" data-m="' + k + '" ' + dd(i, ds) + '>+' + durTxt(k) + '</button>').join('') + '</div>' : '')
     + (i.opts && i.opts.length && !tpl ? '<span class="l">Hoy me apetece</span><div class="fila">' + i.opts.map((o) => '<button class="pill ' + (i.pick === o ? 'on' : '') + '" data-a="elige" data-o="' + esc(o) + '" ' + dd(i, ds) + '>' + esc(o) + '</button>').join('') + '</div>' : '')
+    + (acc && C.cabePlan(i) && planes().length ? '<button class="pill" style="margin-top:10px" data-a="verplanes" ' + dd(i, ds) + '>Elegir de mis planes</button>' : '')
     + (i.steps && i.steps.length && !tpl ? '<span class="l">Pasos</span><div id="fp">' + pasosH(i, ds) + '</div>' : '')
     + '<label class="l" for="ft">Nombre</label><input type="text" id="ft" value="' + esc(i.title) + '"><div class="dos"><div><label class="l" for="fs">Empieza</label><input type="time" id="fs" value="' + (i.start == null ? '' : hm2(i.start)) + '"></div><div><label class="l" for="fe">Acaba</label><input type="time" id="fe" value="' + (i.start == null ? '' : hm2(fin(i))) + '"></div></div>'
     + (i.rut || tpl ? '' : '<label class="l" for="fd">Día</label><input type="date" id="fd" value="' + ds + '">')
@@ -280,7 +315,7 @@ function marca(ds, id) {
   const i = busca(ds, id); if (!i) return; const v = !i.done;
   if (navigator.vibrate && v) navigator.vibrate(12);
   const p = { done: v }; if (!v) { p.sd = {}; p.n = 0; }
-  cambia(() => C.parchea(S, ds, id, p), v ? '«' + i.title + '» hecho' : null);
+  cambia(() => { C.parchea(S, ds, id, p); const x = i.plan && S.ideas.find((y) => y.id === i.plan); if (x) x.done = v ? ds : undefined; }, v ? '«' + i.title + '» hecho' : null);
 }
 function mueveDia(ds, id, a) { const i = busca(ds, id); cambia(() => { const x = C.quita(S, ds, id); if (!x) return; if (a) C.anade(S, a, { ...x, start: x.fixed ? x.start : null, roll: 0 }); else S.box.push({ id: uid(), title: x.title, dur: x.dur, area: x.area }); }, '«' + i.title + '» ' + (a ? 'pasa a ' + C.relTxt(a, now.ds).toLowerCase() : 'al cajón')); }
 function aDia(b, ds, start) { cambia(() => { S.box = S.box.filter((x) => x.id !== b.id); C.anade(S, ds, { title: b.title, dur: b.dur, area: b.area, start }); }, '«' + b.title + '» ' + C.relTxt(ds, now.ds).toLowerCase() + (start != null ? ' a las ' + hm(start) : ', sin hora: no hay un hueco tan largo')); }
@@ -301,7 +336,7 @@ const A = {
   n: (e) => { const { ds, id } = e.dataset, i = busca(ds, id), n = Math.max(0, Math.min(i.meta, (i.n || 0) + +e.dataset.k)); cambia(() => C.parchea(S, ds, id, { n, done: n >= i.meta })); },
   paso: (e) => { const { ds, id, s } = e.dataset, i = busca(ds, id), sd = { ...(i.sd || {}) }; let dur = i.dur; const q = i.steps.find((x) => x.id === s); if (i.done) i.steps.forEach((x) => { if (sd[x.id] !== 2) sd[x.id] = 1; }); if (sd[s] === 1) delete sd[s]; else { if (sd[s] === 2) dur += q.d; sd[s] = 1; } cambia(() => C.parchea(S, ds, id, { sd, dur, done: i.steps.every((x) => sd[x.id]) })); refP(ds, id); },
   pasono: (e) => { const { ds, id, s } = e.dataset, i = busca(ds, id), sd = { ...(i.sd || {}) }, q = i.steps.find((x) => x.id === s); let dur = i.dur; if (sd[s] === 2) { delete sd[s]; dur += q.d; } else { sd[s] = 2; dur = Math.max(5, dur - q.d); } cambia(() => C.parchea(S, ds, id, { sd, dur, done: i.steps.every((x) => sd[x.id]) && Object.values(sd).includes(1) })); refP(ds, id); },
-  elige: (e) => { const { ds, id, o } = e.dataset, i = busca(ds, id); cambia(() => C.parchea(S, ds, id, { pick: i.pick === o ? null : o })); if (F) hItem(ds, id); },
+  elige: (e) => { const { ds, id, o } = e.dataset, i = busca(ds, id); cambia(() => C.parchea(S, ds, id, { pick: i.pick === o ? null : o, plan: null })); if (F) hItem(ds, id); },
   salta: (e) => { const { ds, id } = e.dataset, i = busca(ds, id), h = F && F.t; cambia(() => C.parchea(S, ds, id, { skip: true }), '«' + i.title + '» saltado'); if (h === 'pasadas') hPasadas(); else cierra(); },
   aman: (e) => { const { ds, id } = e.dataset, h = F && F.t; mueveDia(ds, id, C.mas(ds < now.ds ? now.ds : ds, 1)); if (h === 'prep') hPrep(); else if (h === 'pasadas') hPasadas(); else cierra(); },
   acajon: (e) => { const h = F && F.t; mueveDia(e.dataset.ds, e.dataset.id, null); if (h === 'prep') hPrep(); else cierra(); },
@@ -316,7 +351,7 @@ const A = {
   nds: (e) => { F.ov.ds = e.dataset.ds || null; if (!F.ov.ds) F.ov.start = null; F.pre = {}; prevNuevo(); },
   nfijo: () => { F.ov.fixed = !leidas()[0].fixed; prevNuevo(); },
   nhueco: () => { const r = leidas()[0], h = hueco(r.ds, r.dur); if (h == null) return toast('No hay ningún hueco de ' + durTxt(r.dur) + ' ese día'); F.ov.start = h; F.ov.ds = r.ds; prevNuevo(); },
-  ncrea: () => { const l = leidas(), ov = F.ov; cierra(); cambia(() => l.forEach((r) => { if (ov.area) S.learned[C.clave(r.title)] = ov.area; if (r.box) S.box.push({ id: uid(), title: r.title, dur: r.dur, area: r.area, due: r.due || undefined }); else C.anade(S, r.ds, { title: r.title, start: r.start, dur: r.dur, area: r.area, fixed: r.fixed, due: r.due || undefined }); }), l.length > 1 ? l.length + ' apuntadas' : l[0].box ? 'Al cajón' : 'Apuntado: ' + C.relTxt(l[0].ds, now.ds).toLowerCase() + (l[0].start != null ? ' a las ' + hm(l[0].start) : '')); },
+  ncrea: () => { const l = leidas(), ov = F.ov, ide = F.idea; cierra(); cambia(() => { if (ide) S.ideas = S.ideas.filter((x) => x.id !== ide); l.forEach((r) => { if (ov.area) S.learned[C.clave(r.title)] = ov.area; if (r.box) S.box.push({ id: uid(), title: r.title, dur: r.dur, area: r.area, due: r.due || undefined }); else C.anade(S, r.ds, { title: r.title, start: r.start, dur: r.dur, area: r.area, fixed: r.fixed, due: r.due || undefined }); }); }, l.length > 1 ? l.length + ' apuntadas' : l[0].box ? 'Al cajón' : 'Apuntado: ' + C.relTxt(l[0].ds, now.ds).toLowerCase() + (l[0].start != null ? ' a las ' + hm(l[0].start) : '')); },
   farea: (e) => { F.area = e.dataset.k; if (F.t === 'nuevo') { F.ov.area = e.dataset.k; return prevNuevo(); } $$('[data-a=farea]').forEach((x) => x.classList.toggle('on', x === e)); $('#aq').textContent = ''; $('#aq').innerHTML = ayA(F.area); },
   // editar
   fsw: (e) => { F[e.dataset.k] = !F[e.dataset.k]; e.classList.toggle('on', F[e.dataset.k]); },
@@ -352,6 +387,22 @@ const A = {
   cborra: () => { const id = F.id; cierra(); cambia(() => { S.box = S.box.filter((x) => x.id !== id); }, 'Borrado'); },
   rato: (e) => hRato(+e.dataset.m),
   ratook: (e) => { const b = S.box.find((x) => x.id === e.dataset.id); cierra(); aDia(b, now.ds, now.m); },
+  // ideas
+  caj: (e) => { U.caja = e.dataset.k; pinta(); scrollTo(0, 0); },
+  carp: (e) => { U.carp = e.dataset.k; pinta(); },
+  carpnueva: () => { hoja('<h2>Nueva carpeta</h2><label class="l" for="cn">Nombre</label><input type="text" id="cn" maxlength="24"><button class="btn w" style="margin-top:16px" data-a="carpok">Crear</button>'); $('#cn').focus(); },
+  carpok: () => { const n = C.cap($('#cn').value.trim()); if (!n) return; cierra(); if (S.carp.includes(n)) { U.carp = n; return pinta(); } U.carp = n; cambia(() => S.carp.splice(Math.max(0, S.carp.length - 1), 0, n), 'Carpeta creada'); },
+  carpx: () => { const c = U.carp, n = S.ideas.filter((x) => x.f === c).length; U.carp = ''; cambia(() => { S.carp = S.carp.filter((x) => x !== c); if (!S.carp.includes('Otras')) S.carp.push('Otras'); S.ideas.forEach((x) => { if (x.f === c) x.f = 'Otras'; }); }, 'Carpeta borrada' + (n ? '. Sus ideas están en Otras' : '')); },
+  idea: (e) => hIdea(e.dataset.id),
+  ideacarp: (e) => { F.f = e.dataset.k; $$('[data-a=ideacarp]').forEach((x) => x.classList.toggle('on', x === e)); },
+  ideaok: () => { const f = F, t = $('#it').value.trim(); cierra(); cambia(() => { const x = S.ideas.find((y) => y.id === f.id); x.t = t || x.t; x.f = f.f; }, 'Guardado'); },
+  ideax: () => { const id = F.id; cierra(); cambia(() => { S.ideas = S.ideas.filter((x) => x.id !== id); }, 'Idea borrada'); },
+  ideahecha: (e) => { const id = e.dataset.id; cierra(); cambia(() => { const x = S.ideas.find((y) => y.id === id); x.done = x.done ? undefined : now.ds; }, 'Guardado'); },
+  ideatarea: (e) => { const x = S.ideas.find((y) => y.id === e.dataset.id); hNuevo({ txt: x.t, idea: x.id }); },
+  plandia: (e) => ponPlan(e.dataset.id, e.dataset.ds),
+  verplanes: (e) => { const { ds, id } = e.dataset; hoja('<h2>Mis planes</h2><div class="list">' + planes().reverse().map((x) => '<button class="ar" data-a="planok" data-p="' + x.id + '" data-id="' + id + '" data-ds="' + ds + '"><span class="g">' + esc(x.t) + '</span></button>').join('') + '</div>'); },
+  planok: (e) => ponPlan(e.dataset.p, e.dataset.ds, e.dataset.id),
+  fotox: () => { foto = ''; localStorage.removeItem(FOTO); pinta(); toast('Foto quitada'); },
   // perfil
   mes: (e) => { const d = C.fecha(U.mes + '-15'); d.setMonth(d.getMonth() + +e.dataset.k); U.mes = C.iso(d).slice(0, 7); pinta(); },
   modo: (e) => { U.modo = e.dataset.k; pinta(); },
@@ -372,6 +423,17 @@ const A = {
   cargar: hCargar,
   pega: () => importa($('#fx').value),
 };
+function guardaIdea() {
+  const t = $('#idea').value.trim(); if (!t) return; const f = U.v === 'cajon' && U.carp ? U.carp : C.carpetaDe(t, S.carp), id = uid(); U.borr = ''; $('#idea').blur();
+  cambia(() => S.ideas.push({ id, t: C.cap(t), f, ds: now.ds }), 'Guardada en ' + f, [['Cambiar', () => hIdea(id)]]);
+}
+function ponFoto(file) {
+  const u = URL.createObjectURL(file), im = new Image();
+  im.onerror = () => { URL.revokeObjectURL(u); toast('No puedo abrir esa imagen. Prueba con otra o con una captura.'); };
+  im.onload = () => { const W = 960, H = 480, c = document.createElement('canvas'), k = Math.max(W / im.naturalWidth, H / im.naturalHeight), w = im.naturalWidth * k, h = im.naturalHeight * k; c.width = W; c.height = H; c.getContext('2d').drawImage(im, (W - w) / 2, (H - h) / 2, w, h); URL.revokeObjectURL(u); const d = c.toDataURL('image/jpeg', 0.8); try { localStorage.setItem(FOTO, d); foto = d; pinta(); toast('Foto puesta. La verás en Hoy.'); } catch (e) { toast('No hay espacio para guardar la foto'); } };
+  im.src = u;
+}
+document.addEventListener('submit', (e) => { if (e.target.dataset.f === 'idea') { e.preventDefault(); guardaIdea(); } });
 function refP(ds, id) { const b = $('#fp'); if (b) { const i = busca(ds, id); b.innerHTML = pasosH(i, ds); F.i = i; F.f0 = hm2(fin(i)); const e = $('#fe'); if (i.start != null) e.value = F.f0; } }
 
 // ---------- Eventos ----------
@@ -382,9 +444,11 @@ document.addEventListener('click', (ev) => {
   const e = ev.target.closest('[data-a]'); if (e && A[e.dataset.a]) A[e.dataset.a](e, ev);
 });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') cierra(); if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('blk')) { e.preventDefault(); e.target.click(); } });
-document.addEventListener('input', (e) => { if (e.target.id === 'nt') { F.ov = F.ov.area ? { area: F.ov.area } : {}; prevNuevo(); } if (e.target.id === 'fe') F.tocaFin = true;
+document.addEventListener('input', (e) => { if (e.target.id === 'idea') U.borr = e.target.value; if (e.target.id === 'nt') { F.ov = F.ov.area ? { area: F.ov.area } : {}; prevNuevo(); } if (e.target.id === 'fe') F.tocaFin = true;
   if (e.target.id === 'fs' && !F.tocaFin && e.target.value) { let m = aMin(e.target.value); $('#fe').value = hm2(m + F.i.dur); F.f0 = $('#fe').value; } });
 document.addEventListener('change', (e) => {
+  if (e.target.id === 'ff' && e.target.files[0]) ponFoto(e.target.files[0]);
+  if (e.target.id === 'pd' && e.target.value) ponPlan(e.target.dataset.id, e.target.value);
   if (e.target.id === 'fi' && e.target.files[0]) e.target.files[0].text().then(importa);
   if (e.target.id === 'tt' && e.target.value) { let m = aMin(e.target.value); if (m < 240) m += 1440; F.T = F.ds === now.ds ? Math.max(m, now.m) : m; F.manual = null; pTarde(); }
 });
@@ -431,7 +495,7 @@ document.addEventListener('pointercancel', () => suelta(true));
 function tic(forzar) {
   const n = C.ahora(), otro = n.ds !== now.ds; if (!forzar && !otro && n.m === now.m) return; const era = now.ds; now = n;
   if (otro) { if (U.ds === era) U.ds = n.ds; U.mes = n.ds.slice(0, 7); C.pasaDia(S, n.ds); guarda(); }
-  if (!G && !$('#scrim').classList.contains('on')) pinta();
+  if (!G && !$('#scrim').classList.contains('on') && (document.activeElement || {}).id !== 'idea') pinta();
 }
 carga(); C.pasaDia(S, now.ds); guarda(); pinta();
 if (S.migradas) { toast(S.migradas + ' tareas pasadas de tu agenda antigua'); delete S.migradas; guarda(); }

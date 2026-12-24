@@ -18,6 +18,8 @@ PWA propia y gratuita. Rehecha en diciembre de 2026 (la anterior, «Orden», sig
 - `days[fecha]`: `tpl` (tipo distinto ese día), `empty`, `ov` (cambios de rutinas solo ese día), `extra` (tareas y citas), `frozen` (día pasado cerrado). Un cambio de un día **nunca** toca la plantilla salvo que ella elija «Los jueves» o «Siempre».
 - Minutos desde medianoche; el día cambia a las 4:00. `fixed` no se mueve al ir tarde; `opt` es lo primero que cae.
 - Al cambiar de día, las tareas sin hacer pasan a hoy; rutinas y citas no se acumulan.
+- `ideas` y `carp`: caja de ideas con carpetas; no son tareas. Un plan (`f: 'Planes'`) se pone en el bloque de ocio de un día (`pick` + `plan`) y se da por hecho al marcar el bloque. La foto de cabecera va en la clave `agenda-foto`, fuera de las copias.
+- El contenido de Pinterest se lleva fuera de la app.
 - Áreas: 8 que nutren (`w:1`, suman en la rueda por tiempo) y 3 que no (casa y recados, básicos, trabajo).
 
 ## Siguiente

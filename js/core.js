@@ -12,6 +12,7 @@ export const AREAS = {
   basico: { n: 'Básicos', c: '#C7BAB0', w: 0, q: 'Ducha, comer, skincare, dientes' },
   trabajo: { n: 'Trabajo', c: '#54463F', w: 0, q: 'La jornada y el trayecto' },
 };
+export const CARPETAS = ['Planes', 'Apps', 'Casa', 'Otras'];
 export const RUEDA = Object.keys(AREAS).filter((k) => AREAS[k].w);
 export const DIAS = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
 const DIAS_PL = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábados', 'domingos'];
@@ -49,7 +50,7 @@ export function semilla() {
     { id: 'finde', name: 'Fin de semana', end: 1410, items: [r('Desayuno', 570, 40, 'basico'), r('Limpiar la casa', 660, 60, 'casa'), r('Comida', 840, 60, 'basico'), r('Cena', 1260, 40, 'basico')] },
     { id: 'libre', name: 'Día libre', end: 1410, items: [r('Desayuno', 570, 40, 'basico'), r('Comida', 840, 60, 'basico'), r('Cena', 1260, 40, 'basico')] },
   ];
-  return { v: 3, tpl: T, week: ['lab', 'lab', 'lab', 'lab', 'lab', 'finde', 'finde'], days: {}, box: [], learned: {}, aims: { salud: 4, calma: 2, familia: 2, amigos: 3, aprender: 3, proyectos: 3, disfrutar: 3, dinero: 0.5 }, name: '', since: '', last: '', plan: false, old: [] };
+  return { v: 3, tpl: T, week: ['lab', 'lab', 'lab', 'lab', 'lab', 'finde', 'finde'], days: {}, box: [], learned: {}, aims: { salud: 4, calma: 2, familia: 2, amigos: 3, aprender: 3, proyectos: 3, disfrutar: 3, dinero: 0.5 }, name: '', since: '', last: '', plan: false, old: [], ideas: [], carp: [...CARPETAS] };
 }
 export function valido(o) { return !!(o && o.v === 3 && Array.isArray(o.tpl) && o.tpl.length && Array.isArray(o.week) && o.week.length === 7 && o.days && Array.isArray(o.box)); }
 
@@ -263,6 +264,16 @@ export function lee(txt, hoy, m = 0, learned = {}) {
   r.box = !r.ds;
   return r;
 }
+
+// ---------- Ideas ----------
+export function carpetaDe(t, carp) {
+  const p = plano(t), suya = carp.find((c) => c !== 'Otras' && new RegExp('(^|[^a-z])' + plano(c).replace(/[^a-z0-9ñ ]/g, '.') + '($|[^a-z])').test(p));
+  if (suya) return suya;
+  const r = [['Planes', /cine|museo|teatro|concierto|exposicion|restaurante|cafeteria|brunch|cenar|excursion|escapada|viaj|visitar|\bir a\b|probar|mercadillo|ruta|senderismo|taller|parque|festival|musical|patinar|spa\b/], ['Apps', /\bapp\b|aplicacion|\bweb\b|boton|pantalla|programa|automatiz/], ['Casa', /casa|cocina|mueble|lampara|cojin|planta|decor|armario|estanteria|vela|baño|salon|habitacion/]].find(([c, x]) => carp.includes(c) && x.test(p));
+  return r ? r[0] : carp.includes('Otras') ? 'Otras' : carp[carp.length - 1];
+}
+// Bloque del día donde encaja un plan: ocio o amigos, de hora y media o más
+export const cabePlan = (i) => ['disfrutar', 'amigos'].includes(i.area) && i.dur >= 90 && !i.done && !i.skip;
 
 // Datos de la agenda vieja (orden-v2) → cajón y días. Las rutinas viejas se quedan en una lista aparte.
 export function migra(S, v, hoy) {
