@@ -332,6 +332,16 @@ function hCaja(id) {
 function hCargar() { hoja('<h2>Cargar plan o copia</h2><p>Elige el archivo, o pega aquí su contenido.</p><label class="btn w" style="margin-top:14px;cursor:pointer">Elegir archivo<input type="file" id="fi" style="display:none"></label><textarea id="fx" rows="3" style="margin-top:12px" placeholder="O pega el texto" aria-label="Texto del plan"></textarea><button class="btn g w" data-a="pega">Cargar lo pegado</button><p id="fer" role="alert" style="color:var(--rojo);margin-top:10px"></p>', { t: 'cargar' }); }
 function importa(txt) {
   let o; try { o = JSON.parse(txt); } catch (e) { $('#fer').textContent = 'Ese archivo no se puede leer. Tiene que ser el plan o una copia de esta app.'; return; }
+  // Si ya tiene este plan, solo entran los cambios: lo que haya editado se queda
+  if (o && o.tipo === 'plan' && Array.isArray(o.cambios) && o.cambios.every((c) => S.tpl.some((t) => t.id === c.tpl))) {
+    const nuevos = o.cambios.filter((c) => !S.tpl.find((t) => t.id === c.tpl).items.some((i) => i.title === c.pon.title));
+    cierra(); if (!nuevos.length) return toast('Ya tenías estos cambios');
+    cambia(() => {
+      const D = S.days[now.ds];
+      if (D && D.ov && !D.empty && nuevos.some((c) => c.tpl === C.plantilla(S, now.ds).id)) S.days[now.ds] = { empty: true, vista: D.vista, extra: JSON.parse(JSON.stringify(C.items(S, now.ds))) };
+      nuevos.forEach((c) => { const t = S.tpl.find((x) => x.id === c.tpl); t.items = t.items.filter((i) => i.title !== c.quita); t.items.push({ ...c.pon, id: uid(), steps: C.copiaPasos(c.pon.steps || []) }); });
+    }, 'Rutina actualizada, sin tocar lo demás'); return;
+  }
   if (o && o.tipo === 'plan' && Array.isArray(o.tpl) && o.tpl.length && Array.isArray(o.week) && o.week.length === 7) {
     cierra(); cambia(() => { const D = S.days[now.ds];
       if (D && (D.ov || D.empty)) S.days[now.ds] = { empty: true, vista: D.vista, extra: JSON.parse(JSON.stringify(C.items(S, now.ds))) }; else if (D) delete D.tpl;

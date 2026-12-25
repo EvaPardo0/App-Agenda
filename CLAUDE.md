@@ -20,6 +20,7 @@ PWA propia y gratuita. Rehecha en diciembre de 2026 (la anterior, «Orden», sig
 - Al cambiar de día, las tareas sin hacer pasan a hoy; rutinas y citas no se acumulan.
 - `steps` de un bloque: `{id,t,d,area,opt,sub:[{id,t,opt}]}`; `sd` guarda lo marcado de pasos y subpasos. Lo opcional no hace falta para completar.
 - `fr` (mañana/tarde/noche) en algo sin hora: en Hoy sale a partir de ese momento. `old`: cosas por colocar. `prev`: rutina anterior a cargar un plan.
+- Archivo de plan: si trae `cambios: [{tpl, quita, pon}]` y ella ya tiene esos tipos de día, solo se aplican los cambios; si no, se carga entero.
 - `ideas` y `carp`: caja de ideas con carpetas; no son tareas. Un plan (`f: 'Planes'`) se pone en el bloque de ocio de un día (`pick` + `plan`) y se da por hecho al marcar el bloque. La foto de cabecera va en la clave `agenda-foto`, fuera de las copias.
 - El contenido de Pinterest se lleva fuera de la app.
 - Áreas: 8 que nutren (`w:1`, suman en la rueda por tiempo) y 3 que no (casa y recados, básicos, trabajo).
