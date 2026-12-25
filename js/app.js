@@ -42,7 +42,7 @@ function sub(i) {
   const p = []; if (i.meta) p.push((i.n || 0) + ' de ' + i.meta);
   if (i.steps && i.steps.length) { const n = i.done ? 0 : i.steps.filter((s) => (i.sd || {})[s.id]).length; p.push(n ? n + ' de ' + i.steps.length + ' pasos' : i.steps.length + ' pasos'); }
   if (i.pick) p.push(i.pick); else if (i.opts && i.opts.length) p.push('eliges tú');
-  if (i.start == null && i.fr) p.push(C.FRANJAS[i.fr].toLowerCase()); if (i.fixed && i.area !== 'trabajo') p.push('hora fija'); if (i.roll) p.push(i.roll === 1 ? 'viene de ayer' : 'lleva ' + i.roll + ' días');
+  if (i.start == null && i.fr) p.push(C.FRANJAS[i.fr].toLowerCase()); if (i.fixed && i.area !== 'trabajo') p.push('hora fija'); if (i.par) p.push('a la vez'); if (i.roll) p.push(i.roll === 1 ? 'viene de ayer' : 'lleva ' + i.roll + ' días');
   return p.join(' · ');
 }
 function fila(i, ds) {
@@ -58,7 +58,7 @@ const lista = (l, ds, v) => '<div class="list">' + (l.length ? l.map((i) => fila
 function vHoy() {
   const ds = now.ds, L = hoyL(), T = C.conHora(L), m = now.m, D = S.days[ds] || {};
   const dentro = T.filter((i) => i.start <= m && fin(i) > m && !i.done);
-  const act = dentro.find((i) => !i.fixed) || dentro[0];
+  const solos = dentro.filter((i) => !i.par), act = solos.find((i) => !i.fixed) || solos[0] || dentro[0], vez = dentro.filter((i) => i.par && i !== act);
   const sig = T.find((i) => i.start > m && !i.done && i !== act);
   const tarde = T.filter((i) => fin(i) <= m && !i.done && !i.fixed && i.area !== 'trabajo');
   const viv = C.vivos(L).filter((i) => i.area !== 'trabajo'), he = viv.filter((i) => i.done).length;
@@ -71,6 +71,7 @@ function vHoy() {
   if (!D.vista && m < 1200) h += '<div class="aviso"><div><b>Prepara el día</b><br><span class="m">' + prepTxt() + '</span></div><button class="pill" data-a="prep">Empezar</button></div>';
   if (tarde.length) h += '<div class="aviso"><div><b>Sin marcar:</b> ' + esc(tarde.slice(0, 3).map((i) => i.title).join(', ')) + (tarde.length > 3 ? ' y ' + (tarde.length - 3) + ' más' : '') + '</div><button class="pill" data-a="pasadas">Resolver</button></div>';
   h += act ? tarjeta(act, ds, m) : tHueco(sig, m, L, ds);
+  if (vez.length) h += '<div class="sec"><h3>A la vez</h3></div>' + lista(vez, ds, '');
   if (sig) h += '<div class="next"><button data-a="abre" ' + dd(sig, ds) + '><span class="m">Siguiente, ' + (sig.start - m < 60 ? 'en ' + (sig.start - m) + ' min' : 'a las ' + hm(sig.start)) + '</span><br><b style="font-weight:600">' + esc(sig.title) + '</b></button>' + (sig.fixed ? '' : '<button class="pill" data-a="empieza" ' + dd(sig, ds) + '>Empiezo ya</button>') + '</div>';
   h += '<form class="idea" data-f="idea"><input type="text" id="idea" autocomplete="off" enterkeyhint="done" placeholder="Suelta aquí una idea" aria-label="Suelta aquí una idea" value="' + esc(U.borr) + '"><button class="btn" type="submit">Guardar</button></form>';
   const p = U.parte || parteDe(m), sh = C.sinHora(L).filter((i) => C.tocaYa(i, p, !!U.parte && p !== parteDe(m)));
@@ -103,7 +104,7 @@ function edPasos() {
   const b = (a, k, t, x = '') => '<button class="pill" data-a="' + a + '" data-k="' + k + '" ' + x + '>' + t + '</button>';
   $('#fse').innerHTML = F.st.map((s, k) => '<div class="ep"><div class="epf"><input type="text" data-ep="t" data-k="' + k + '" value="' + esc(s.t) + '" placeholder="Paso" aria-label="Nombre del paso"><input type="number" inputmode="numeric" min="1" data-ep="d" data-k="' + k + '" value="' + s.d + '" aria-label="Minutos"><button class="mm" data-a="epab" data-k="' + k + '" aria-expanded="' + (F.ab === k) + '" aria-label="Más opciones de ' + esc(s.t) + '">⋯</button></div>'
     + (s.sub || []).map((x, j) => '<div class="epf eps"><input type="text" data-ep="s" data-k="' + k + '" data-j="' + j + '" value="' + esc(x.t) + '" placeholder="Subpaso" aria-label="Nombre del subpaso"><button class="pill ' + (x.opt ? 'on' : '') + '" data-a="epsopt" data-k="' + k + '" data-j="' + j + '" aria-pressed="' + !!x.opt + '">Opcional</button><button class="mm" data-a="epsx" data-k="' + k + '" data-j="' + j + '" aria-label="Quitar ' + esc(x.t) + '">✕</button></div>').join('')
-    + (F.ab === k ? '<div class="fila" style="padding:4px 0 6px">' + b('epsub', k, '+ Subpaso') + b('epopt', k, 'Opcional', s.opt ? 'style="background:#1C1411;color:#fff"' : '') + (k ? b('epup', k, 'Subir') : '') + (k < F.st.length - 1 ? b('epdown', k, 'Bajar') : '') + b('epx', k, 'Quitar') + '</div>' : '') + '</div>').join('') + '<button class="pill" data-a="epmas" style="margin-top:8px">+ Paso</button>';
+    + (F.ab === k ? '<div class="fila" style="padding:4px 0 6px">' + b('epsub', k, '+ Subpaso') + b('epopt', k, 'Opcional', s.opt ? 'style="background:#1C1411;color:#fff"' : '') + (k ? b('epup', k, 'Subir') : '') + (k < F.st.length - 1 ? b('epdown', k, 'Bajar') : '') + b('epsaca', k, 'Sacar aparte') + b('epx', k, 'Quitar') + '</div>' : '') + '</div>').join('') + '<button class="pill" data-a="epmas" style="margin-top:8px">+ Paso</button>';
 }
 function epDur() { const n = F.st.filter((s) => s.t.trim()); if (n.length) { const sd = F.i.sd || {}; $('#fmn').value = n.reduce((a, s) => a + (sd[s.id] === 2 ? 0 : s.d), 0); finDe(); } }
 function finDe() { const s = $('#fs').value; $('#fe').value = s ? hm2(aMin(s) + (+$('#fmn').value || 5)) : ''; }
@@ -256,17 +257,17 @@ function hItem(ds, id) {
     + '<label class="l" for="ft">Nombre</label><input type="text" id="ft" value="' + esc(i.title) + '"><div class="tres"><div><label class="l" for="fs">Empieza</label><input type="time" id="fs" value="' + (i.start == null ? '' : hm2(i.start)) + '"></div><div><label class="l" for="fe">Acaba</label><input type="time" id="fe" value="' + (i.start == null ? '' : hm2(fin(i))) + '"></div><div><label class="l" for="fmn">Minutos</label><input type="number" id="fmn" min="5" inputmode="numeric" value="' + i.dur + '"></div></div><span class="l">O sin hora</span><div class="fila">' + [...Object.entries(C.FRANJAS), ['x', 'Cuando sea']].map(([k, t]) => '<button class="pill ' + (i.start == null && (i.fr || 'x') === k ? 'on' : '') + '" data-a="ffr" data-k="' + k + '">' + t + '</button>').join('') + '</div>'
     + (i.rut || tpl ? '' : '<label class="l" for="fd">Día</label><input type="date" id="fd" value="' + ds + '">')
     + '<span class="l">Área</span>' + areasH(i.area)
-    + '<span class="l">Comportamiento</span><div class="fila"><button class="pill ' + (i.fixed ? 'on' : '') + '" data-a="fsw" data-k="fixed">Hora fija</button><button class="pill ' + (i.opt ? 'on' : '') + '" data-a="fsw" data-k="opt">Se puede saltar</button></div><p class="m" style="margin-top:6px">Lo fijo no se mueve si vas tarde. Lo que se puede saltar es lo primero que cae si no cabe todo.</p>'
+    + '<span class="l">Comportamiento</span><div class="fila"><button class="pill ' + (i.fixed ? 'on' : '') + '" data-a="fsw" data-k="fixed">Hora fija</button><button class="pill ' + (i.opt ? 'on' : '') + '" data-a="fsw" data-k="opt">Se puede saltar</button><button class="pill ' + (i.par ? 'on' : '') + '" data-a="fsw" data-k="par">A la vez que otra cosa</button></div><p class="m" style="margin-top:6px">Lo fijo no se mueve si vas tarde. Lo que se puede saltar es lo primero que cae si no cabe todo. Lo que va a la vez no ocupa hueco, como los idiomas en el bus.</p>'
     + (tpl ? '<span class="l">Días</span><div class="fila">' + C.DIAS.map((d, k) => '<button class="pill ' + (!i.days || i.days.includes(k) ? 'on' : '') + '" data-a="fdia" data-k="' + k + '" aria-label="' + d + '" style="padding:0 13px">' + 'LMXJVSD'[k] + '</button>').join('') + '</div>' : '')
     + (viejo ? '<div id="fse" hidden></div>' : '<span class="l">' + (i.steps && i.steps.length ? 'Editar pasos' : 'Pasos') + '</span><p class="m" style="margin-bottom:6px">Con sus minutos. En ⋯ añades subpasos, lo haces opcional o cambias el orden.</p><div id="fse"></div>')
     + '<details style="margin-top:14px"><summary style="min-height:40px;font-weight:600;font-size:14px">Opciones y contador</summary><label class="l" for="fo">Opciones para elegir cada día (con comas)</label><input type="text" id="fo" value="' + esc((i.opts || []).join(', ')) + '" placeholder="andar, correr, piscina"><label class="l" for="fm">Veces al día (vasos de agua, por ejemplo)</label><input type="number" id="fm" min="0" inputmode="numeric" value="' + (i.meta || '') + '"></details>'
     + (enTpl ? '<span class="l">Guardar para</span><div class="seg"><button data-a="falc" data-k="hoy" aria-pressed="true">Solo este día</button><button data-a="falc" data-k="dia" aria-pressed="false">' + C.cap(C.losDias(w)) + '</button><button data-a="falc" data-k="siempre" aria-pressed="false">Siempre</button></div>' : '')
     + '<button class="btn w" style="margin-top:14px" data-a="fguarda">Guardar</button>' + (!viejo && i.area !== 'trabajo' ? '<button class="btn g w" style="margin-top:8px" data-a="dentro">Meter dentro de una rutina</button>' : '')
-    + (i.rut && !tpl ? '' : '<button class="btn r w" style="margin-top:8px" data-a="fborra">Borrar</button>'), { t: 'item', ds, id, tpl, i, area: i.area, fixed: !!i.fixed, opt: !!i.opt, alc: 'hoy', days: i.days ? [...i.days] : null, fr: i.fr || null, st: JSON.parse(JSON.stringify(i.steps || [])), ab: null }); edPasos();
+    + (i.rut && !tpl ? '' : '<button class="btn r w" style="margin-top:8px" data-a="fborra">Borrar</button>'), { t: 'item', ds, id, tpl, i, area: i.area, fixed: !!i.fixed, opt: !!i.opt, par: !!i.par, sac: [], alc: 'hoy', days: i.days ? [...i.days] : null, fr: i.fr || null, st: JSON.parse(JSON.stringify(i.steps || [])), ab: null }); edPasos();
 }
 function leeItem() {
   const i = F.i, p = {}, set = (k, v) => { if (JSON.stringify(v) !== JSON.stringify(i[k])) p[k] = v; };
-  set('title', $('#ft').value.trim() || i.title); set('area', F.area); if (!!i.fixed !== F.fixed) p.fixed = F.fixed; if (!!i.opt !== F.opt) p.opt = F.opt;
+  set('title', $('#ft').value.trim() || i.title); set('area', F.area); if (!!i.fixed !== F.fixed) p.fixed = F.fixed; if (!!i.opt !== F.opt) p.opt = F.opt; if (!!i.par !== F.par) p.par = F.par;
   const s = $('#fs').value, dur = Math.max(5, +$('#fmn').value || i.dur); let st = i.start;
   if (!s) { st = null; if ((i.fr || null) !== F.fr) p.fr = F.fr; } else if (i.start == null || s !== hm2(i.start)) { st = aMin(s); if (st < 240 && !F.tpl) st += 1440; if (i.fr) p.fr = null; }
   const n = limpia(F.st); if (JSON.stringify(n) !== JSON.stringify(i.steps || [])) { n.forEach((x) => { const v = (i.steps || []).find((y) => y.id === x.id); if (!v || v.t !== x.t) x.area = C.areaDe(x.t, S.learned, 'basico'); }); p.steps = n; }
@@ -345,7 +346,7 @@ function importa(txt) {
   if (o && o.tipo === 'plan' && Array.isArray(o.tpl) && o.tpl.length && Array.isArray(o.week) && o.week.length === 7) {
     cierra(); cambia(() => { const D = S.days[now.ds];
       if (D && (D.ov || D.empty)) S.days[now.ds] = { empty: true, vista: D.vista, extra: JSON.parse(JSON.stringify(C.items(S, now.ds))) }; else if (D) delete D.tpl;
-      S.prev = { tpl: S.tpl, week: S.week }; const col = (o.colocados || []).map(C.plano); S.old = S.old.filter((x) => !col.includes(C.plano(x.title).trim())); S.tpl = o.tpl; S.week = o.week; if (o.aims) S.aims = { ...S.aims, ...o.aims }; (o.box || []).forEach((b) => { if (!S.box.some((x) => x.title === b.title)) S.box.push({ id: uid(), dur: 30, area: 'casa', ...b }); }); S.plan = true; }, 'Plan cargado'); U.v = 'hoy'; pinta();
+      S.prev = { tpl: S.tpl, week: S.week }; const col = (o.colocados || []).map(C.plano); S.old = S.old.filter((x) => !col.includes(C.plano(x.title).trim())); S.tpl = o.tpl; S.week = o.week; C.sacaDeTrayecto(S); if (o.aims) S.aims = { ...S.aims, ...o.aims }; (o.box || []).forEach((b) => { if (!S.box.some((x) => x.title === b.title)) S.box.push({ id: uid(), dur: 30, area: 'casa', ...b }); }); S.plan = true; }, 'Plan cargado'); U.v = 'hoy'; pinta();
   } else if (C.valido(o)) { cierra(); cambia(() => { S = Object.assign(C.semilla(), o); C.pasaDia(S, now.ds); }, 'Copia restaurada'); } else $('#fer').textContent = 'Ese archivo no es de esta app.';
 }
 
@@ -379,6 +380,7 @@ const A = {
   epab: (e) => { const k = +e.dataset.k; F.ab = F.ab === k ? null : k; edPasos(); },
   epmas: () => { F.st.push({ id: uid(), t: '', d: 5, area: 'basico' }); F.ab = null; edPasos(); epDur(); $$('[data-ep=t]').pop().focus(); },
   epx: (e) => { F.st.splice(+e.dataset.k, 1); F.ab = null; edPasos(); epDur(); },
+  epsaca: (e) => { const x = F.st.splice(+e.dataset.k, 1)[0]; if (x.t.trim()) F.sac.push(x); F.ab = null; edPasos(); epDur(); toast('Al guardar, «' + x.t + '» irá aparte y a la vez'); },
   epopt: (e) => { const x = F.st[+e.dataset.k]; if (x.opt) delete x.opt; else x.opt = true; edPasos(); },
   epup: (e) => { const k = +e.dataset.k; F.st.splice(k - 1, 0, F.st.splice(k, 1)[0]); F.ab = k - 1; edPasos(); },
   epdown: (e) => { const k = +e.dataset.k; F.st.splice(k + 1, 0, F.st.splice(k, 1)[0]); F.ab = k + 1; edPasos(); },
@@ -421,9 +423,9 @@ const A = {
   fdia: (e) => { const k = +e.dataset.k; F.days = F.days || [0, 1, 2, 3, 4, 5, 6]; F.days = F.days.includes(k) ? F.days.filter((x) => x !== k) : [...F.days, k].sort(); e.classList.toggle('on', F.days.includes(k)); },
   falc: (e) => { F.alc = e.dataset.k; $$('[data-a=falc]').forEach((x) => x.setAttribute('aria-pressed', x === e)); },
   fguarda: () => { const p = leeItem(), f = F, fd = $('#fd'); if (p.area) S.learned[C.clave(p.title || f.i.title)] = p.area; cierra();
-    if (f.tpl) return cambia(() => { const i = S.tpl.find((t) => t.id === U.tpl).items.find((x) => x.id === f.id); if (f.days) { if (f.days.length && f.days.length < 7) i.days = f.days; else delete i.days; } Object.assign(i, p); }, 'Guardado', p.steps ? enTodos(f.id) : []);
-    if (f.alc !== 'hoy') { const o = ((S.days[f.ds] || {}).ov || {})[f.id] || {}; ['start', 'dur', 'title', 'area', 'fixed', 'opt', 'steps', 'opts', 'meta', 'fr'].forEach((c) => { if (c in o && !(c in p) && !(c === 'dur' && Object.values(o.sd || {}).includes(2))) p[c] = o[c]; }); }
-    cambia(() => { if (f.alc !== 'hoy') C.guardaRutina(S, f.ds, f.id, p, f.alc); else C.parchea(S, f.ds, f.id, p); if (fd && fd.value && fd.value !== f.ds) { const x = C.quita(S, f.ds, f.id); if (x) C.anade(S, fd.value, { ...x, roll: 0 }); } }, f.alc === 'hoy' ? 'Guardado' : f.alc === 'dia' ? 'Guardado para ' + C.losDias(C.dow(f.ds)) : 'Guardado para siempre', f.alc === 'siempre' && p.steps ? enTodos(f.id) : []); },
+    if (f.tpl) return cambia(() => { const i = S.tpl.find((t) => t.id === U.tpl).items.find((x) => x.id === f.id); if (f.days) { if (f.days.length && f.days.length < 7) i.days = f.days; else delete i.days; } Object.assign(i, p); f.sac.forEach((s) => S.tpl.find((t) => t.id === U.tpl).items.push(C.suelta(s, i))); }, 'Guardado', p.steps ? enTodos(f.id) : []);
+    if (f.alc !== 'hoy') { const o = ((S.days[f.ds] || {}).ov || {})[f.id] || {}; ['start', 'dur', 'title', 'area', 'fixed', 'opt', 'steps', 'opts', 'meta', 'fr', 'par'].forEach((c) => { if (c in o && !(c in p) && !(c === 'dur' && Object.values(o.sd || {}).includes(2))) p[c] = o[c]; }); }
+    cambia(() => { if (f.alc !== 'hoy') C.guardaRutina(S, f.ds, f.id, p, f.alc); else C.parchea(S, f.ds, f.id, p); const yo = f.sac.length && busca(f.ds, f.id); f.sac.forEach((s) => { const x = C.suelta(s, yo); if (f.alc === 'hoy' || !f.i.rut) C.anade(S, f.ds, x); else C.plantilla(S, f.ds).items.push(f.alc === 'dia' ? { ...x, days: [C.dow(f.ds)] } : x); }); if (fd && fd.value && fd.value !== f.ds) { const x = C.quita(S, f.ds, f.id); if (x) C.anade(S, fd.value, { ...x, roll: 0 }); } }, f.alc === 'hoy' ? 'Guardado' : f.alc === 'dia' ? 'Guardado para ' + C.losDias(C.dow(f.ds)) : 'Guardado para siempre', f.alc === 'siempre' && p.steps ? enTodos(f.id) : []); },
   fborra: () => { const f = F; cierra(); cambia(() => { if (f.tpl) { const t = S.tpl.find((x) => x.id === U.tpl); t.items = t.items.filter((x) => x.id !== f.id); } else C.quita(S, f.ds, f.id); }, '«' + f.i.title + '» borrado'); },
   // tarde
   tarde: () => hTarde(U.v === 'horario' ? U.ds : now.ds),
@@ -563,7 +565,7 @@ function suelta(cancel) {
   g.b.classList.remove('lift'); if (cancel || (g.s === g.i.start && g.d === g.i.dur)) return pinta();
   const ds = g.b.dataset.ds, p = g.k === 'mv' ? { start: g.s } : { dur: g.d }, tx = hm(g.s) + '–' + hm(g.s + g.d);
   if (ds === 'tpl') return cambia(() => Object.assign(S.tpl.find((t) => t.id === U.tpl).items.find((x) => x.id === g.i.id), p), g.i.title + ', ' + tx);
-  const pisa = C.conHora(C.items(S, ds)).filter((x) => x.id !== g.i.id && !x.fixed && !x.done && x.start < g.s + g.d && fin(x) > g.s);
+  const pisa = C.conHora(C.items(S, ds)).filter((x) => !g.i.par && !x.par && x.id !== g.i.id && !x.fixed && !x.done && x.start < g.s + g.d && fin(x) > g.s);
   const ex = []; if (pisa.length) ex.push(['Empujar resto', () => { const T = g.s + g.d; hTarde(ds, { T, incluye: pisa.map((x) => x.id), desde: T, tit: 'Empujar el resto' }); }]); else if (g.i.rut) ex.push(['Siempre', () => cambia(() => C.guardaRutina(S, ds, g.i.id, p, 'siempre'), 'Cambiado en tu rutina')]);
   cambia(() => C.parchea(S, ds, g.i.id, p), (g.i.rut ? 'Solo este día: ' : '') + tx, ex);
 }
@@ -576,7 +578,8 @@ function tic(forzar) {
   if (otro) { if (U.ds === era) U.ds = n.ds; U.mes = n.ds.slice(0, 7); C.pasaDia(S, n.ds); guarda(); }
   if (!G && !$('#scrim').classList.contains('on') && (document.activeElement || {}).id !== 'idea') pinta();
 }
-carga(); C.pasaDia(S, now.ds); { const v = new Set(); S.old = S.old.filter((o) => { const k = C.plano(o.title).trim(); return v.has(k) ? false : v.add(k); }); }
+carga(); C.pasaDia(S, now.ds); if (!S.m1) { C.sacaDeTrayecto(S); S.m1 = true; }
+{ const v = new Set(); S.old = S.old.filter((o) => { const k = C.plano(o.title).trim(); return v.has(k) ? false : v.add(k); }); }
 guarda(); pinta();
 if (S.migradas) { toast(S.migradas + ' tareas pasadas de tu agenda antigua'); delete S.migradas; guarda(); }
 setInterval(tic, 15000); document.addEventListener('visibilitychange', () => { if (!document.hidden) tic(true); });

@@ -60,4 +60,9 @@ q = { ...q, ...C.tocaPaso(q, 'b') }; assert.equal(q.sd.k, 1); assert.equal(q.don
 q = { ...q, ...C.tocaPaso(q, 'l') }; assert.equal(q.done, true); q = { ...q, ...C.tocaPaso(q, 'a') }; assert.equal(q.done, false); assert.ok(!q.sd.k);
 q = { ...B, ...C.tocaPaso(B, 'k', true) }; assert.equal(q.dur, 10); q = { ...q, ...C.tocaPaso(q, 'k', true) }; assert.equal(q.dur, 20);
 assert.equal(C.tocaYa({ fr: 'noche' }, 'tarde'), false); assert.equal(C.tocaYa({ fr: 'mañana' }, 'tarde'), true);
+// A la vez: se mueve con el trayecto, no empuja ni ocupa
+const V = [I('bus', 1020, 45, { area: 'trabajo' }), I('idiomas', 1040, 10, { par: true }), I('ejercicio', 1080, 60)];
+assert.deepEqual(C.recoloca(V, 1050, { desde: 1020 }).cambios.map((c) => [c.id, c.a]), [['bus', 1050], ['idiomas', 1070], ['ejercicio', 1095]]);
+S = { tpl: [{ id: 't', items: [I('bus', 1020, 45, { area: 'trabajo', steps: [{ id: 1, t: 'Idiomas', d: 10, area: 'aprender', sub: [{ id: 3, t: 'Inglés', opt: true }] }, { id: 2, t: 'Llegar', d: 35, area: 'trabajo' }] })] }] };
+C.sacaDeTrayecto(S); C.sacaDeTrayecto(S); assert.deepEqual(S.tpl[0].items.map((i) => [i.title, i.start, i.dur, (i.steps || []).length, !!i.par]), [['bus', 1020, 45, 0, false], ['Idiomas', 1040, 10, 1, true]]);
 console.log('OK');

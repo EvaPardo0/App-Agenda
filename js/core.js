@@ -122,9 +122,9 @@ export function pasaDia(S, hoy) {
 // Pone lo flexible a partir de T, en orden, respetando lo fijo y comiéndose los huecos.
 export function recoloca(lista, T, { desde = -1, incluye = [], fuera = [], finDia = 1440 } = {}) {
   const all = conHora(lista);
-  const mueve = all.filter((i) => !i.fixed && !i.done && !fuera.includes(i.id) && (incluye.includes(i.id) || (i.start >= desde)));
-  const ids = mueve.map((i) => i.id);
-  const muros = all.filter((i) => !ids.includes(i.id) && !fuera.includes(i.id) && !i.done && i.fixed && fin(i) > T).sort((a, b) => a.start - b.start);
+  const todos = all.filter((i) => !i.fixed && !i.done && !fuera.includes(i.id) && (incluye.includes(i.id) || (i.start >= desde)));
+  const mueve = todos.filter((i) => !i.par), ids = todos.map((i) => i.id);
+  const muros = all.filter((i) => !ids.includes(i.id) && !fuera.includes(i.id) && !i.done && i.fixed && !i.par && fin(i) > T).sort((a, b) => a.start - b.start);
   let c = T; const out = [];
   mueve.forEach((i) => {
     let s = Math.max(i.start, c);
@@ -132,13 +132,16 @@ export function recoloca(lista, T, { desde = -1, incluye = [], fuera = [], finDi
     out.push({ id: i.id, de: i.start, a: s, dur: i.dur, title: i.title }); c = s + i.dur;
   });
   const ult = out.length ? out[out.length - 1].a + out[out.length - 1].dur : 0;
+  // Lo que se hace a la vez que otra cosa se mueve con ella y no ocupa sitio
+  todos.filter((i) => i.par).forEach((i) => { const h = out.find((x) => !x.par && x.de <= i.start && x.de + x.dur > i.start); out.push({ id: i.id, de: i.start, a: h ? i.start + h.a - h.de : Math.max(i.start, T), dur: i.dur, title: i.title, par: true }); });
+  out.sort((a, b) => a.a - b.a);
   return { cambios: out, sobra: Math.max(0, ult - finDia) };
 }
 // Qué quitar para que quepa: primero solo lo marcado como «se puede saltar»
 export function propone(lista, T, o) {
   const fuera = [...(o.fuera || [])]; let r = recoloca(lista, T, { ...o, fuera });
   while (r.sobra > 0) {
-    const c = r.cambios.map((x) => lista.find((i) => i.id === x.id)).filter((i) => i.opt).sort((a, b) => a.dur - b.dur);
+    const c = r.cambios.map((x) => lista.find((i) => i.id === x.id)).filter((i) => i.opt && !i.par).sort((a, b) => a.dur - b.dur);
     if (!c.length) break;
     fuera.push((c.find((i) => i.dur >= r.sobra) || c[c.length - 1]).id);
     r = recoloca(lista, T, { ...o, fuera });
@@ -185,6 +188,15 @@ export const copiaPasos = (l) => l.map((x) => ({ ...x, id: uid(), ...(x.sub ? { 
 // Convierte una tarea suelta en paso de una rutina; si tenía pasos, pasan a subpasos
 export function comoPaso(o) { const p = { id: uid(), t: o.title, d: o.dur || 5, area: o.area }; if (o.opt) p.opt = true; if (o.steps && o.steps.length) p.sub = o.steps.map((s) => ({ id: uid(), t: s.t, ...(s.opt ? { opt: true } : {}) })); return p; }
 export function metePaso(it, o) { const ya = (it.steps || []).some((s) => plano(s.t) === plano(o.title)); if (ya) return false; const p = comoPaso(o), n = it.steps && it.steps.length; it.steps = [...(it.steps || []), p]; it.dur = n ? it.dur + p.d : Math.max(it.dur, p.d); return true; }
+
+// En los trayectos, lo que no es el trayecto (idiomas, leer…) pasa a ir suelto y a la vez
+export function sacaDeTrayecto(S) {
+  S.tpl.forEach((t) => t.items.filter((i) => i.area === 'trabajo' && !i.fixed && i.steps).forEach((i) => {
+    const f = i.steps.filter((s) => s.area && s.area !== 'trabajo'); if (!f.length || i.start == null) return;
+    f.forEach((s) => t.items.push(suelta(s, i))); i.steps = i.steps.filter((s) => !f.includes(s)); if (i.steps.length < 2) i.steps = [];
+  }));
+}
+export function suelta(s, i) { const x = { id: uid(), title: s.t, start: i.start, dur: Math.max(5, s.d), area: s.area || i.area, fixed: false, par: true }; if (i.start != null && i.dur >= s.d + 15) x.start += Math.round((i.dur - s.d) / 10) * 5; if (s.sub && s.sub.length) x.steps = s.sub.map((y) => ({ id: uid(), t: y.t, d: Math.max(1, Math.round(s.d / s.sub.length)), area: s.area, ...(y.opt ? { opt: true } : {}) })); return x; }
 
 // ---------- Franjas ----------
 export const FRANJAS = { mañana: 'Por la mañana', tarde: 'Por la tarde', noche: 'Por la noche' };
