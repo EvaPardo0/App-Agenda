@@ -51,6 +51,10 @@ p{margin:0}
 .step .st{flex:1}.step.si .st,.step.no .st{opacity:.6;text-decoration:line-through}
 .steps{margin-top:8px}
 .steprow{display:flex}.steprow .x{width:44px;height:44px;text-align:center;opacity:.6;font-size:13px}
+.exp{min-width:52px;height:44px;text-align:center;font-size:14px;font-weight:600}
+.subs{margin:0 0 6px 36px;border-left:2px solid rgba(120,90,75,.3);padding-left:12px}.subs .step{min-height:42px}.subs .ck{width:20px;height:20px}
+.tres{display:grid;grid-template-columns:1fr 1fr 78px;gap:8px}.tres input{padding:10px}
+.ep{border-bottom:1px solid var(--ln);padding:6px 0}.epf{display:flex;gap:6px;align-items:center}.epf input[type=text]{flex:1;min-width:0}.epf input[type=number]{width:62px;flex:none;padding:10px 8px;text-align:center}.eps{margin:6px 0 0 22px}.eps .pill{padding:0 10px}.mm{width:44px;height:44px;flex:none;text-align:center;font-size:18px}
 .cnt{display:inline-flex;align-items:center;gap:4px}.cnt button{width:40px;height:40px;border-radius:50%;background:var(--s2);text-align:center;font-size:20px}.cnt span{min-width:44px;text-align:center;font-weight:600;font-size:14px}
 .aviso{display:flex;gap:12px;align-items:center;background:#FBEFE3;border-radius:18px;padding:12px 14px;margin-bottom:12px;font-size:15px}
 .aviso>div:first-child{flex:1}

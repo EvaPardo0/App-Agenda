@@ -53,4 +53,11 @@ S = C.semilla(); C.migra(S, { tasks: [{ id: 'q', title: 'Cosa', date: '', wheel:
 assert.deepEqual([S.box.length, S.old.length], [1, 1]);
 const K = C.CARPETAS;
 assert.deepEqual(['ir a la exposición del Prado', 'botón para la app de idiomas', 'lámpara para el salón', 'algo raro'].map((x) => C.carpetaDe(x, K)), ['Planes', 'Apps', 'Casa', 'Otras']);
+// Subpasos: lo opcional no cuenta para completar
+const B = I('noche', 1260, 20, { steps: [{ id: 'k', t: 'Skincare', d: 10, area: 'basico', sub: [{ id: 'a', t: 'Lavar' }, { id: 'b', t: 'Sérum' }, { id: 'm', t: 'Mascarilla', opt: true }] }, { id: 'l', t: 'Leer', d: 10, area: 'disfrutar' }] });
+let q = { ...B, ...C.tocaPaso(B, 'a') }; assert.equal(q.done, false); assert.equal(C.avance(q), 0.25);
+q = { ...q, ...C.tocaPaso(q, 'b') }; assert.equal(q.sd.k, 1); assert.equal(q.done, false);
+q = { ...q, ...C.tocaPaso(q, 'l') }; assert.equal(q.done, true); q = { ...q, ...C.tocaPaso(q, 'a') }; assert.equal(q.done, false); assert.ok(!q.sd.k);
+q = { ...B, ...C.tocaPaso(B, 'k', true) }; assert.equal(q.dur, 10); q = { ...q, ...C.tocaPaso(q, 'k', true) }; assert.equal(q.dur, 20);
+assert.equal(C.tocaYa({ fr: 'noche' }, 'tarde'), false); assert.equal(C.tocaYa({ fr: 'mañana' }, 'tarde'), true);
 console.log('OK');

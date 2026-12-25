@@ -155,18 +155,56 @@ export function primerHueco(lista, dur, de, a) {
   const r = Math.ceil(de / 5) * 5; const g = huecos(lista, r, a).find(([x, y]) => y - x >= dur); return g ? g[0] : null;
 }
 
+// ---------- Pasos y subpasos ----------
+// sd[id]: 1 hecho, 2 saltado (vale para pasos y subpasos). Lo opcional no hace falta para completar.
+export function hechoPaso(i, s) {
+  const sd = i.sd || {}; if (sd[s.id] === 1) return 1; if (sd[s.id] === 2 || !s.sub || !s.sub.length) return 0;
+  const o = s.sub.filter((x) => !x.opt), l = o.length ? o : s.sub; return Math.min(1, l.filter((x) => sd[x.id] === 1).length / l.length);
+}
+const completo = (l, sd) => l.some((x) => sd[x.id] === 1) && l.every((x) => x.opt || sd[x.id]);
+// Marca un paso (o subpaso) y devuelve lo que cambia en el bloque
+export function tocaPaso(i, id, saltar) {
+  const sd = { ...(i.sd || {}) }; let dur = i.dur;
+  if (i.done) i.steps.forEach((x) => { if (!sd[x.id] && !x.opt) sd[x.id] = 1; });
+  const s = i.steps.find((x) => x.id === id);
+  if (s) {
+    const v = sd[id];
+    if (saltar) { if (v === 2) { delete sd[id]; dur += s.d; } else { sd[id] = 2; dur = Math.max(5, dur - s.d); } }
+    else if (v === 1) { delete sd[id]; (s.sub || []).forEach((x) => delete sd[x.id]); }
+    else { if (v === 2) dur += s.d; sd[id] = 1; (s.sub || []).forEach((x) => { if (!x.opt) sd[x.id] = 1; }); }
+  } else {
+    const p = i.steps.find((x) => (x.sub || []).some((y) => y.id === id)); if (!p) return {};
+    if (sd[id] === 1) delete sd[id]; else sd[id] = 1;
+    if (sd[p.id] === 2) dur += p.d;
+    if (completo(p.sub, sd)) sd[p.id] = 1; else delete sd[p.id];
+  }
+  return { sd, dur, done: completo(i.steps, sd) };
+}
+export const sumaPasos = (l) => l.reduce((a, x) => a + (x.d || 0), 0);
+export const copiaPasos = (l) => l.map((x) => ({ ...x, id: uid(), ...(x.sub ? { sub: x.sub.map((y) => ({ ...y, id: uid() })) } : {}) }));
+// Convierte una tarea suelta en paso de una rutina; si tenía pasos, pasan a subpasos
+export function comoPaso(o) { const p = { id: uid(), t: o.title, d: o.dur || 5, area: o.area }; if (o.opt) p.opt = true; if (o.steps && o.steps.length) p.sub = o.steps.map((s) => ({ id: uid(), t: s.t, ...(s.opt ? { opt: true } : {}) })); return p; }
+export function metePaso(it, o) { const ya = (it.steps || []).some((s) => plano(s.t) === plano(o.title)); if (ya) return false; const p = comoPaso(o), n = it.steps && it.steps.length; it.steps = [...(it.steps || []), p]; it.dur = n ? it.dur + p.d : Math.max(it.dur, p.d); return true; }
+
+// ---------- Franjas ----------
+export const FRANJAS = { mañana: 'Por la mañana', tarde: 'Por la tarde', noche: 'Por la noche' };
+const OF = ['mañana', 'tarde', 'noche'];
+// Lo sin hora sale desde que llega su momento; lo de más tarde no molesta todavía
+export const tocaYa = (i, parte, exacto) => !i.fr || parte === 'todo' || (exacto ? i.fr === parte : OF.indexOf(i.fr) <= OF.indexOf(parte));
+export const horasFr = (fr) => ({ mañana: [0, 780], tarde: [780, 1200], noche: [1200, 1680] }[fr] || [0, 1680]);
+
 // ---------- Estadísticas ----------
 export function minutos(i) { // minutos hechos por área
   const r = {}; const sum = (a, m) => { r[a] = (r[a] || 0) + m; };
   if (i.skip) return r;
-  if (i.steps && i.steps.length) { const sd = i.sd || {}; i.steps.forEach((s) => { if (sd[s.id] !== 2 && (sd[s.id] === 1 || i.done)) sum(s.area || i.area, s.d); }); } else if (i.done) sum(i.area, i.dur);
+  if (i.steps && i.steps.length) i.steps.forEach((s) => { const f = i.done && !s.opt && (i.sd || {})[s.id] !== 2 ? 1 : hechoPaso(i, s); if (f) sum(s.area || i.area, s.d * f); }); else if (i.done) sum(i.area, i.dur);
   return r;
 }
 // Un vaso de 6 cuenta como 1/6, no como cero.
 export function avance(i) {
   if (i.done) return 1;
   if (i.meta) return Math.min(1, (i.n || 0) / i.meta);
-  if (i.steps && i.steps.length) { const sd = i.sd || {}, l = i.steps.filter((s) => sd[s.id] !== 2); return l.length ? l.filter((s) => sd[s.id] === 1).length / l.length : 0; }
+  if (i.steps && i.steps.length) { const l = i.steps.filter((s) => (i.sd || {})[s.id] !== 2 && (!s.opt || hechoPaso(i, s))); return l.length ? l.reduce((a, s) => a + hechoPaso(i, s), 0) / l.length : 0; }
   return 0;
 }
 export function resumen(S, ym, hoy) {
