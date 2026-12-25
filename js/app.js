@@ -32,7 +32,9 @@ function toast(m, acc = []) {
 const hoyL = () => C.items(S, now.ds);
 const busca = (ds, id) => C.items(S, ds).find((i) => i.id === id);
 const finDia = (ds) => C.plantilla(S, ds).end || 1410;
-const parteDe = (m) => (m < 840 ? 'mañana' : m < 1200 ? 'tarde' : 'noche');
+const parteDe = (m) => (m < 780 ? 'mañana' : m < 1200 ? 'tarde' : 'noche');
+// La comida va siempre en la tarde, aunque un día sea antes de la una
+const parteItem = (i) => (i.start >= 690 && i.start < 780 && /^(comer|comida|almuerzo|almorzar)\b/i.test(i.title) ? 'tarde' : parteDe(i.start));
 const franja = (i) => (i.start == null ? durTxt(i.dur) : hm(i.start) + '–' + hm(fin(i)));
 const ck = (on, a, d) => '<button class="ckb ' + (on ? 'si' : '') + '" data-a="' + a + '" ' + d + ' aria-label="' + (on ? 'Desmarcar' : 'Marcar hecho') + '" aria-pressed="' + !!on + '"><span class="ck">' + OKI + '</span></button>';
 const dd = (i, ds) => 'data-id="' + i.id + '" data-ds="' + ds + '"';
@@ -75,7 +77,7 @@ function vHoy() {
   if (sh.length) h += '<div class="sec"><h3>Hoy, sin hora</h3>' + (sh.some((i) => !i.done && !i.meta) ? '<button class="pill" data-a="encaja">Buscarles hueco</button>' : '') + '</div>' + lista(sh.sort((a, b) => !!a.done - !!b.done), ds, '');
   const p = U.parte || parteDe(m);
   h += '<div class="seg">' + ['mañana', 'tarde', 'noche', 'todo'].map((x) => '<button data-a="parte" data-p="' + x + '" aria-pressed="' + (x === p) + '">' + C.cap(x) + '</button>').join('') + '</div>';
-  h += lista(T.filter((i) => p === 'todo' || parteDe(i.start) === p), ds, 'Nada en este rato.');
+  h += lista(T.filter((i) => p === 'todo' || parteItem(i) === p), ds, 'Nada en este rato.');
   return h + '<p class="m" style="text-align:center">Desliza una fila a la derecha para pasarla a mañana o saltarla.</p>';
 }
 function prepTxt() { const r = C.items(S, now.ds).filter((i) => i.roll && !i.done).length; return r ? (r === 1 ? 'Hay 1 tarea' : 'Hay ' + r + ' tareas') + ' de días anteriores.' : 'Qué tipo de día es y a qué hora empiezas.'; }

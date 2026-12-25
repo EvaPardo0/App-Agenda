@@ -1,5 +1,5 @@
 // Red primero para los archivos propios (así los cambios salen al abrir); sin conexión, la copia guardada.
-const VERSION = 'agenda-v2';
+const VERSION = 'agenda-v3';
 const ARCHIVOS = ['./', './index.html', './css/style.css', './js/core.js', './js/app.js', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png'];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(VERSION).then((c) => c.addAll(ARCHIVOS.map((a) => new Request(a, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== VERSION && /^(orden|agenda)-/.test(k)).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
